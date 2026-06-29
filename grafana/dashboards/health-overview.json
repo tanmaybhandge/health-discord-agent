@@ -1,0 +1,68 @@
+{
+  "annotations": {"list": []},
+  "editable": true,
+  "panels": [
+    {
+      "type": "timeseries",
+      "title": "Medicine Notifications",
+      "gridPos": {"h": 8, "w": 12, "x": 0, "y": 0},
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "targets": [{"expr": "increase(medication_notifications_total[24h])", "refId": "A"}]
+    },
+    {
+      "type": "timeseries",
+      "title": "Medicine Responses (Taken/Skipped)",
+      "gridPos": {"h": 8, "w": 12, "x": 12, "y": 0},
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "targets": [{"expr": "increase(medication_responses_total[24h])", "refId": "A"}]
+    },
+    {
+      "type": "table",
+      "title": "Latest LFT Reports",
+      "gridPos": {"h": 8, "w": 24, "x": 0, "y": 8},
+      "datasource": {"type": "postgres", "uid": "health_postgres"},
+      "targets": [
+        {
+          "format": "table",
+          "rawSql": "SELECT collected_at, bilirubin_total, alt, ast, alp, notes FROM lab_reports ORDER BY collected_at DESC LIMIT 20",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "Weight Trend (kg)",
+      "gridPos": {"h": 8, "w": 12, "x": 0, "y": 16},
+      "datasource": {"type": "postgres", "uid": "health_postgres"},
+      "targets": [
+        {
+          "format": "time_series",
+          "rawSql": "SELECT recorded_at AS time, weight_kg AS value FROM vital_readings WHERE weight_kg IS NOT NULL ORDER BY recorded_at",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "type": "table",
+      "title": "Latest Vitals",
+      "gridPos": {"h": 8, "w": 12, "x": 12, "y": 16},
+      "datasource": {"type": "postgres", "uid": "health_postgres"},
+      "targets": [
+        {
+          "format": "table",
+          "rawSql": "SELECT recorded_at, pulse, systolic_bp, diastolic_bp, spo2, weight_kg, notes FROM vital_readings ORDER BY recorded_at DESC LIMIT 20",
+          "refId": "A"
+        }
+      ]
+    }
+  ],
+  "refresh": "30s",
+  "schemaVersion": 39,
+  "style": "dark",
+  "tags": ["health", "medication"],
+  "templating": {"list": []},
+  "time": {"from": "now-30d", "to": "now"},
+  "timezone": "browser",
+  "title": "Health Agent Overview",
+  "version": 2
+}
