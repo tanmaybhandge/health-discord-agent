@@ -66,6 +66,7 @@ def _apply_lightweight_schema_updates():
         conn.execute(text("ALTER TABLE vital_readings ADD COLUMN IF NOT EXISTS source VARCHAR(60) DEFAULT 'manual'"))
         conn.execute(text("ALTER TABLE vital_readings ADD COLUMN IF NOT EXISTS device VARCHAR(120)"))
         conn.execute(text("ALTER TABLE vital_readings ADD COLUMN IF NOT EXISTS external_id VARCHAR(120)"))
+        conn.execute(text("ALTER TABLE vital_readings ADD COLUMN IF NOT EXISTS steps INTEGER"))
         conn.execute(
             text(
                 "CREATE UNIQUE INDEX IF NOT EXISTS uq_vital_readings_external_id "
@@ -196,6 +197,7 @@ def ingest_samsung_health_vitals(
         diastolic_bp=payload.diastolic_bp,
         weight_kg=payload.weight_kg,
         spo2=payload.spo2,
+        steps=payload.steps,
         source=payload.source,
         device=payload.device,
         external_id=payload.external_id,
@@ -242,6 +244,7 @@ def ingest_health_connect_batch(
                 diastolic_bp=item.diastolic_bp,
                 weight_kg=item.weight_kg,
                 spo2=item.spo2,
+                steps=item.steps,
                 source=item.source,
                 device=item.device,
                 notes=notes,

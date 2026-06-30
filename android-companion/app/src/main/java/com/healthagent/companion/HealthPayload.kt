@@ -19,4 +19,5 @@ data class VitalRecord(
     val diastolicBp: Long? = null,
     val weightKg: Double? = null,
     val spo2Percent: Double? = null,
+    val steps: Long? = null,
 )

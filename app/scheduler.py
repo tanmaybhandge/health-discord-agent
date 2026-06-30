@@ -13,7 +13,7 @@ from app.metrics import (
     medication_notifications_total,
     medication_responses_total,
 )
-from app.models import EventReminder, EventType, LogStatus, MedicationLog, MedicationSchedule
+from app.models import EventReminder, EventType, LogStatus, MedicationLog, MedicationSchedule, VitalReading
 
 scheduler = AsyncIOScheduler(timezone=settings.timezone)
 
@@ -145,6 +145,60 @@ async def event_tick():
         db.close()
 
 
+def _fmt(value: float | int | None, precision: int = 1) -> str:
+    if value is None:
+        return "-"
+    if isinstance(value, int):
+        return str(value)
+    return f"{value:.{precision}f}"
+
+
+async def daily_health_summary():
+    now_local = _now_local()
+    start_of_day = datetime.combine(now_local.date(), datetime.min.time())
+    end_of_day = start_of_day + timedelta(days=1)
+
+    db = SessionLocal()
+    try:
+        vitals = (
+            db.query(VitalReading)
+            .filter(and_(VitalReading.recorded_at >= start_of_day, VitalReading.recorded_at < end_of_day))
+            .all()
+        )
+        logs = (
+            db.query(MedicationLog)
+            .filter(and_(MedicationLog.scheduled_at >= start_of_day, MedicationLog.scheduled_at < end_of_day))
+            .all()
+        )
+    finally:
+        db.close()
+
+    if not vitals and not logs:
+        await send_event_notification("Daily 9 PM summary: No vitals/medication logs found for today.")
+        return
+
+    pulse_vals = [v.pulse for v in vitals if v.pulse is not None]
+    spo2_vals = [v.spo2 for v in vitals if v.spo2 is not None]
+    weight_vals = [v.weight_kg for v in vitals if v.weight_kg is not None]
+    steps_total = sum(v.steps or 0 for v in vitals)
+
+    med_total = len(logs)
+    med_taken = sum(1 for l in logs if l.status == LogStatus.TAKEN)
+    adherence = round((med_taken / med_total) * 100, 2) if med_total else 0.0
+
+    lines = [
+        "Daily Health Summary (9 PM)",
+        "| Metric | Value |",
+        "|---|---|",
+        f"| Avg Pulse | {_fmt(sum(pulse_vals)/len(pulse_vals), 1) if pulse_vals else '-'} |",
+        f"| Avg SpO2 | {_fmt(sum(spo2_vals)/len(spo2_vals), 1) if spo2_vals else '-'} |",
+        f"| Latest Weight (kg) | {_fmt(weight_vals[-1], 1) if weight_vals else '-'} |",
+        f"| Total Steps | {steps_total} |",
+        f"| Medication Adherence Today | {adherence}% ({med_taken}/{med_total}) |",
+    ]
+    await send_event_notification("\n".join(lines))
+
+
 def _events_for_day(today: date) -> list[tuple[EventType, date]]:
     events = []
     lft_start = date.fromisoformat(settings.lft_start_date)
@@ -170,4 +224,5 @@ def setup_scheduler():
     scheduler.add_job(escalate_pending_medications, "interval", minutes=5, id="escalate_pending", replace_existing=True)
     scheduler.add_job(mark_missed_medications, "interval", minutes=30, id="mark_missed", replace_existing=True)
     scheduler.add_job(event_tick, "interval", minutes=1, id="event_tick", replace_existing=True)
+    scheduler.add_job(daily_health_summary, "cron", hour=21, minute=0, id="daily_summary", replace_existing=True)
     scheduler.start()

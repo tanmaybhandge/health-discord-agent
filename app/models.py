@@ -93,6 +93,7 @@ class VitalReading(Base):
     diastolic_bp: Mapped[int | None] = mapped_column(Integer, nullable=True)
     weight_kg: Mapped[float | None] = mapped_column(Float, nullable=True)
     spo2: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    steps: Mapped[int | None] = mapped_column(Integer, nullable=True)
     source: Mapped[str] = mapped_column(String(60), default="manual")
     device: Mapped[str | None] = mapped_column(String(120), nullable=True)
     external_id: Mapped[str | None] = mapped_column(String(120), nullable=True, unique=True)

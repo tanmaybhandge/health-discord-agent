@@ -122,6 +122,14 @@ curl -X POST http://localhost:8000/integrations/health-connect/vitals/batch \
 - `GET /medication-dose-changes` to view full dose change history
 - `GET /safety-checks` to evaluate latest vitals against alert thresholds
 
+## Discord chat commands
+
+- `/status` shows bot/db status and uptime
+- `/lft` shows latest 5 LFT summaries in table form
+- Uploading an LFT PDF in the configured channel auto-parses and stores it
+- `health-watchdog` container checks `/health` every 10 minutes and posts `#health` alerts/recovery to Discord webhook when configured
+- Daily at 9:00 PM, agent posts health summary table (pulse, SpO2, weight, steps, medication adherence)
+
 ## Health Connect companion app
 
 - Integration handoff doc for Android developer:

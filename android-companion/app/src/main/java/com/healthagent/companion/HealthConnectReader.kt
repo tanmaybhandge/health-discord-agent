@@ -5,6 +5,7 @@ import androidx.health.connect.client.HealthConnectClient
 import androidx.health.connect.client.records.BloodPressureRecord
 import androidx.health.connect.client.records.HeartRateRecord
 import androidx.health.connect.client.records.OxygenSaturationRecord
+import androidx.health.connect.client.records.StepsRecord
 import androidx.health.connect.client.records.WeightRecord
 import androidx.health.connect.client.request.ReadRecordsRequest
 import androidx.health.connect.client.time.TimeRangeFilter
@@ -82,6 +83,22 @@ class HealthConnectReader(private val context: Context) {
                     recordedAt = record.time.toString(),
                     systolicBp = record.systolic.inMillimetersOfMercury.toLong(),
                     diastolicBp = record.diastolic.inMillimetersOfMercury.toLong(),
+                )
+            )
+        }
+
+        val steps = client.readRecords(
+            ReadRecordsRequest(
+                recordType = StepsRecord::class,
+                timeRangeFilter = TimeRangeFilter.between(start, end),
+            )
+        )
+        steps.records.forEach { record ->
+            records.add(
+                VitalRecord(
+                    externalId = "steps-${record.metadata.id}-${record.startTime}",
+                    recordedAt = record.endTime.toString(),
+                    steps = record.count,
                 )
             )
         }

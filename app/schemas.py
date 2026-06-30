@@ -32,6 +32,7 @@ class VitalReadingCreate(BaseModel):
     diastolic_bp: int | None = None
     weight_kg: float | None = None
     spo2: int | None = None
+    steps: int | None = None
     notes: str | None = None
 
 
@@ -74,6 +75,7 @@ class SamsungHealthVitalIngest(BaseModel):
     diastolic_bp: int | None = None
     weight_kg: float | None = None
     spo2: int | None = None
+    steps: int | None = None
     source: str = "samsung_health"
     device: str | None = None
     notes: str | None = None

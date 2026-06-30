@@ -1,12 +1,19 @@
 import discord
 from datetime import datetime
 from sqlalchemy.orm import Session
+from sqlalchemy import text
 
 from app.config import settings
 from app.database import SessionLocal
 from app.lab_parser import parse_lft_pdf
 from app.metrics import medication_responses_total
 from app.models import LabReport, LogStatus, MedicationLog
+
+
+def _fmt(value: float | None, precision: int) -> str:
+    if value is None:
+        return "-"
+    return f"{value:.{precision}f}"
 
 
 class MedicineResponseView(discord.ui.View):
@@ -53,6 +60,7 @@ class HealthDiscordClient(discord.Client):
         intents = discord.Intents.default()
         intents.message_content = True
         super().__init__(intents=intents)
+        self.started_at = datetime.utcnow()
 
     async def on_ready(self):
         print(f"Discord bot ready as {self.user}")
@@ -63,6 +71,13 @@ class HealthDiscordClient(discord.Client):
         if settings.discord_channel_id and message.channel.id != settings.discord_channel_id:
             return
         if settings.discord_allowed_user_id and message.author.id != settings.discord_allowed_user_id:
+            return
+        content = message.content.strip().lower()
+        if content == "/status":
+            await self._handle_status(message)
+            return
+        if content == "/lft":
+            await self._handle_lft(message)
             return
         if not message.attachments:
             return
@@ -90,6 +105,52 @@ class HealthDiscordClient(discord.Client):
                 )
             except Exception as exc:
                 await message.reply(f"Failed to parse this PDF: {exc}")
+
+    async def _handle_status(self, message: discord.Message):
+        db_ok = True
+        try:
+            db: Session = SessionLocal()
+            try:
+                db.execute(text("SELECT 1"))
+            finally:
+                db.close()
+        except Exception:
+            db_ok = False
+
+        uptime = datetime.utcnow() - self.started_at
+        uptime_mins = int(uptime.total_seconds() // 60)
+        await message.reply(
+            "Agent Status\n"
+            f"- Bot: online\n"
+            f"- DB: {'online' if db_ok else 'offline'}\n"
+            f"- Uptime: {uptime_mins} minute(s)"
+        )
+
+    async def _handle_lft(self, message: discord.Message):
+        db: Session = SessionLocal()
+        try:
+            reports = db.query(LabReport).order_by(LabReport.collected_at.desc()).limit(5).all()
+        finally:
+            db.close()
+
+        if not reports:
+            await message.reply("No LFT reports found yet.")
+            return
+
+        lines = [
+            "| Date | Bili T | ALT | AST | ALP |",
+            "|------|--------|-----|-----|-----|",
+        ]
+        for r in reports:
+            lines.append(
+                f"| {r.collected_at.strftime('%Y-%m-%d')} | "
+                f"{_fmt(r.bilirubin_total, 2)} | "
+                f"{_fmt(r.alt, 1)} | "
+                f"{_fmt(r.ast, 1)} | "
+                f"{_fmt(r.alp, 1)} |"
+            )
+
+        await message.reply("Latest 5 LFT reports:\n" + "\n".join(lines))
 
 
 discord_client = HealthDiscordClient()

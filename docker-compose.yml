@@ -52,6 +52,38 @@ services:
     ports:
       - "3000:3000"
 
+  health-watchdog:
+    image: curlimages/curl:8.9.1
+    container_name: health-watchdog
+    restart: unless-stopped
+    depends_on:
+      - app
+    env_file:
+      - .env
+    command: >
+      sh -c '
+      prev="";
+      while true; do
+        code=$$(curl -s -o /dev/null -w "%{http_code}" http://app:8000/health || true);
+        now=$$(date -u +"%Y-%m-%dT%H:%M:%SZ");
+        if [ "$$code" != "200" ]; then
+          if [ "$$prev" != "down" ] && [ -n "$$DISCORD_WEBHOOK_URL" ]; then
+            curl -s -X POST "$$DISCORD_WEBHOOK_URL" \
+              -H "Content-Type: application/json" \
+              -d "{\"content\":\"#health ALERT: Health agent appears offline at $$now (health check HTTP $$code).\"}" >/dev/null || true;
+          fi;
+          prev="down";
+        else
+          if [ "$$prev" = "down" ] && [ -n "$$DISCORD_WEBHOOK_URL" ]; then
+            curl -s -X POST "$$DISCORD_WEBHOOK_URL" \
+              -H "Content-Type: application/json" \
+              -d "{\"content\":\"#health RECOVERY: Health agent is back online at $$now.\"}" >/dev/null || true;
+          fi;
+          prev="up";
+        fi;
+        sleep 600;
+      done'
+
 volumes:
   postgres_data:
   grafana_data:
