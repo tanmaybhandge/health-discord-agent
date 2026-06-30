@@ -1,0 +1,17 @@
+# Secrets and local environment
+.env
+*.env
+!.env.example
+
+# Python artifacts
+__pycache__/
+*.py[cod]
+
+# Android/Gradle artifacts
+android-companion/.gradle/
+android-companion/app/build/
+*.apk
+*.aab
+
+# macOS/editor
+.DS_Store
