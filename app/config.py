@@ -14,6 +14,7 @@ class Settings(BaseSettings):
     lft_start_date: str = Field(alias="LFT_START_DATE")
     doctor_appointment_start_date: str = Field(alias="DOCTOR_APPOINTMENT_START_DATE")
     event_reminder_hour: int = Field(default=9, alias="EVENT_REMINDER_HOUR")
+    ingest_api_key: str = Field(default="", alias="INGEST_API_KEY")
 
 
 settings = Settings()

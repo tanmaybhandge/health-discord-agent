@@ -13,11 +13,13 @@ datasources:
     type: postgres
     access: proxy
     url: postgres:5432
-    user: ${POSTGRES_USER}
+    user: $__env{POSTGRES_USER}
+    database: $__env{POSTGRES_DB}
+    editable: false
     secureJsonData:
-      password: ${POSTGRES_PASSWORD}
+      password: $__env{POSTGRES_PASSWORD}
     jsonData:
-      database: ${POSTGRES_DB}
+      database: $__env{POSTGRES_DB}
       sslmode: disable
       postgresVersion: 1600
       timescaledb: false

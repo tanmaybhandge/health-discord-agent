@@ -4,8 +4,9 @@ from sqlalchemy.orm import Session
 
 from app.config import settings
 from app.database import SessionLocal
+from app.lab_parser import parse_lft_pdf
 from app.metrics import medication_responses_total
-from app.models import LogStatus, MedicationLog
+from app.models import LabReport, LogStatus, MedicationLog
 
 
 class MedicineResponseView(discord.ui.View):
@@ -50,10 +51,45 @@ class MedicineResponseView(discord.ui.View):
 class HealthDiscordClient(discord.Client):
     def __init__(self):
         intents = discord.Intents.default()
+        intents.message_content = True
         super().__init__(intents=intents)
 
     async def on_ready(self):
         print(f"Discord bot ready as {self.user}")
+
+    async def on_message(self, message: discord.Message):
+        if message.author == self.user:
+            return
+        if settings.discord_channel_id and message.channel.id != settings.discord_channel_id:
+            return
+        if settings.discord_allowed_user_id and message.author.id != settings.discord_allowed_user_id:
+            return
+        if not message.attachments:
+            return
+
+        for attachment in message.attachments:
+            if not attachment.filename.lower().endswith(".pdf"):
+                continue
+
+            try:
+                data = await attachment.read()
+                parsed = parse_lft_pdf(data)
+                db: Session = SessionLocal()
+                try:
+                    report = LabReport(**parsed.model_dump())
+                    db.add(report)
+                    db.commit()
+                    db.refresh(report)
+                finally:
+                    db.close()
+
+                await message.reply(
+                    "LFT PDF parsed and saved.\n"
+                    f"Total Bilirubin: {report.bilirubin_total}\n"
+                    f"ALT: {report.alt}, AST: {report.ast}, ALP: {report.alp}"
+                )
+            except Exception as exc:
+                await message.reply(f"Failed to parse this PDF: {exc}")
 
 
 discord_client = HealthDiscordClient()

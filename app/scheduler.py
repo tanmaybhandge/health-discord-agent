@@ -84,6 +84,37 @@ async def mark_missed_medications():
         db.close()
 
 
+async def escalate_pending_medications():
+    now_local = _now_local().replace(tzinfo=None)
+    db = SessionLocal()
+    try:
+        pending = (
+            db.query(MedicationLog)
+            .join(MedicationSchedule, MedicationSchedule.id == MedicationLog.schedule_id)
+            .filter(
+                and_(
+                    MedicationLog.status == LogStatus.PENDING,
+                    MedicationLog.scheduled_at <= now_local - timedelta(minutes=30),
+                    MedicationLog.escalation_count < 1,
+                )
+            )
+            .all()
+        )
+        for log in pending:
+            text = (
+                f"Follow-up reminder: You have not responded for "
+                f"**{log.schedule.medicine_name}** ({log.schedule.dosage}) scheduled at "
+                f"{log.scheduled_at.strftime('%I:%M %p')}. Please mark Taken/Skipped."
+            )
+            await send_medicine_notification(log.id, text)
+            log.escalation_count += 1
+            log.escalated_at = now_local
+            medication_notifications_total.inc()
+        db.commit()
+    finally:
+        db.close()
+
+
 async def event_tick():
     now = _now_local()
     if now.hour != settings.event_reminder_hour or now.minute != 0:
@@ -136,6 +167,7 @@ def _events_for_day(today: date) -> list[tuple[EventType, date]]:
 
 def setup_scheduler():
     scheduler.add_job(medication_tick, "interval", minutes=1, id="medication_tick", replace_existing=True)
+    scheduler.add_job(escalate_pending_medications, "interval", minutes=5, id="escalate_pending", replace_existing=True)
     scheduler.add_job(mark_missed_medications, "interval", minutes=30, id="mark_missed", replace_existing=True)
     scheduler.add_job(event_tick, "interval", minutes=1, id="event_tick", replace_existing=True)
     scheduler.start()

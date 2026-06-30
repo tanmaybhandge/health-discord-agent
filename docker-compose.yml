@@ -39,6 +39,8 @@ services:
     depends_on:
       - prometheus
       - postgres
+    env_file:
+      - .env
     environment:
       GF_SECURITY_ADMIN_USER: admin
       GF_SECURITY_ADMIN_PASSWORD: admin
