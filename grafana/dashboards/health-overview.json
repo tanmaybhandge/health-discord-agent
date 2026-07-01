@@ -37,20 +37,20 @@
       "targets": [
         {
           "format": "table",
-          "rawSql": "SELECT collected_at, bilirubin_total, bilirubin_direct, bilirubin_indirect, alt, ast, alp, total_proteins, albumin, globulin, alb_glob_ratio, notes FROM lab_reports ORDER BY collected_at DESC LIMIT 20",
+          "rawSql": "SELECT collected_at, bilirubin_total, bilirubin_direct, bilirubin_indirect, alt AS \"SGPT (ALT)\", ast AS \"SGOT (AST)\", alp, total_proteins, albumin, globulin, alb_glob_ratio, notes FROM lab_reports ORDER BY collected_at DESC LIMIT 20",
           "refId": "A"
         }
       ]
     },
     {
       "type": "timeseries",
-      "title": "LFT Enzymes Trend (ALT/AST/ALP)",
+      "title": "LFT Enzymes Trend (SGPT/SGOT/ALP)",
       "gridPos": {"h": 8, "w": 12, "x": 0, "y": 24},
       "datasource": {"type": "postgres", "uid": "health_postgres"},
       "targets": [
         {
           "format": "time_series",
-          "rawSql": "SELECT collected_at AS time, alt AS value, 'ALT' AS metric FROM lab_reports WHERE alt IS NOT NULL UNION ALL SELECT collected_at AS time, ast AS value, 'AST' AS metric FROM lab_reports WHERE ast IS NOT NULL UNION ALL SELECT collected_at AS time, alp AS value, 'ALP' AS metric FROM lab_reports WHERE alp IS NOT NULL ORDER BY time",
+          "rawSql": "SELECT collected_at AS time, alt AS value, 'SGPT (ALT)' AS metric FROM lab_reports WHERE alt IS NOT NULL UNION ALL SELECT collected_at AS time, ast AS value, 'SGOT (AST)' AS metric FROM lab_reports WHERE ast IS NOT NULL UNION ALL SELECT collected_at AS time, alp AS value, 'ALP' AS metric FROM lab_reports WHERE alp IS NOT NULL ORDER BY time",
           "refId": "A"
         }
       ]
@@ -89,7 +89,7 @@
       "targets": [
         {
           "format": "table",
-          "rawSql": "SELECT recorded_at, pulse, systolic_bp, diastolic_bp, spo2, weight_kg, notes FROM vital_readings ORDER BY recorded_at DESC LIMIT 20",
+          "rawSql": "SELECT recorded_at, pulse, steps, systolic_bp, diastolic_bp, spo2, weight_kg, notes FROM vital_readings ORDER BY recorded_at DESC LIMIT 20",
           "refId": "A"
         }
       ]
@@ -101,7 +101,7 @@
   "tags": ["health", "medication"],
   "templating": {"list": []},
   "time": {"from": "now-30d", "to": "now"},
-  "timezone": "browser",
+  "timezone": "Asia/Kolkata",
   "title": "Health Agent Overview",
-  "version": 4
+  "version": 6
 }

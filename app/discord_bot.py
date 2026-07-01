@@ -1,4 +1,5 @@
 import discord
+import json
 from datetime import datetime
 from sqlalchemy.orm import Session
 from sqlalchemy import text
@@ -7,7 +8,7 @@ from app.config import settings
 from app.database import SessionLocal
 from app.lab_parser import parse_lft_pdf
 from app.metrics import medication_responses_total
-from app.models import LabReport, LogStatus, MedicationLog
+from app.models import LabReport, LogStatus, MedicationLog, VitalReading
 
 
 def _fmt(value: float | None, precision: int) -> str:
@@ -70,7 +71,13 @@ class HealthDiscordClient(discord.Client):
             return
         if settings.discord_channel_id and message.channel.id != settings.discord_channel_id:
             return
-        if settings.discord_allowed_user_id and message.author.id != settings.discord_allowed_user_id:
+        # Allow webhook-originated messages for automated companion-app uploads.
+        is_webhook_message = message.webhook_id is not None
+        if (
+            settings.discord_allowed_user_id
+            and not is_webhook_message
+            and message.author.id != settings.discord_allowed_user_id
+        ):
             return
         content = message.content.strip().lower()
         if content == "/status":
@@ -83,28 +90,81 @@ class HealthDiscordClient(discord.Client):
             return
 
         for attachment in message.attachments:
-            if not attachment.filename.lower().endswith(".pdf"):
+            filename = attachment.filename.lower()
+            if filename.endswith(".pdf"):
+                try:
+                    data = await attachment.read()
+                    parsed = parse_lft_pdf(data)
+                    db: Session = SessionLocal()
+                    try:
+                        report = LabReport(**parsed.model_dump())
+                        db.add(report)
+                        db.commit()
+                        db.refresh(report)
+                    finally:
+                        db.close()
+
+                    await message.reply(
+                        "LFT PDF parsed and saved.\n"
+                        f"Total Bilirubin: {report.bilirubin_total}\n"
+                        f"SGPT (ALT): {report.alt}, SGOT (AST): {report.ast}, ALP: {report.alp}"
+                    )
+                except Exception as exc:
+                    await message.reply(f"Failed to parse this PDF: {exc}")
                 continue
 
-            try:
-                data = await attachment.read()
-                parsed = parse_lft_pdf(data)
-                db: Session = SessionLocal()
+            if filename.endswith(".json"):
                 try:
-                    report = LabReport(**parsed.model_dump())
-                    db.add(report)
-                    db.commit()
-                    db.refresh(report)
-                finally:
-                    db.close()
+                    data = await attachment.read()
+                    payload = json.loads(data.decode("utf-8"))
+                    records = payload.get("records", [])
+                    if not isinstance(records, list):
+                        await message.reply("Invalid JSON format: 'records' must be a list.")
+                        continue
 
-                await message.reply(
-                    "LFT PDF parsed and saved.\n"
-                    f"Total Bilirubin: {report.bilirubin_total}\n"
-                    f"ALT: {report.alt}, AST: {report.ast}, ALP: {report.alp}"
-                )
-            except Exception as exc:
-                await message.reply(f"Failed to parse this PDF: {exc}")
+                    inserted = 0
+                    duplicates = 0
+                    db = SessionLocal()
+                    try:
+                        for r in records:
+                            external_id = r.get("externalId")
+                            if external_id:
+                                existing = db.query(VitalReading).filter(VitalReading.external_id == external_id).first()
+                                if existing:
+                                    duplicates += 1
+                                    continue
+                            recorded_at = datetime.fromisoformat(str(r.get("recordedAt")).replace("Z", "+00:00"))
+                            db.add(
+                                VitalReading(
+                                    external_id=external_id,
+                                    recorded_at=recorded_at,
+                                    pulse=r.get("pulse"),
+                                    systolic_bp=r.get("systolicBp"),
+                                    diastolic_bp=r.get("diastolicBp"),
+                                    weight_kg=r.get("weightKg"),
+                                    spo2=r.get("spo2Percent"),
+                                    steps=r.get("steps"),
+                                    source="health_connect",
+                                    device=payload.get("device"),
+                                    notes="ingested from discord json upload",
+                                )
+                            )
+                            inserted += 1
+                        db.commit()
+                    finally:
+                        db.close()
+
+                    await message.reply(
+                        f"Health Connect JSON ingested. Inserted: {inserted}, Duplicates skipped: {duplicates}"
+                    )
+                    print(
+                        "Ingested Health Connect JSON from Discord: "
+                        f"inserted={inserted}, duplicates={duplicates}, "
+                        f"webhook={is_webhook_message}"
+                    )
+                except Exception as exc:
+                    await message.reply(f"Failed to parse Health Connect JSON: {exc}")
+                    print(f"Health Connect JSON parse failed: {exc}")
 
     async def _handle_status(self, message: discord.Message):
         db_ok = True
@@ -138,8 +198,8 @@ class HealthDiscordClient(discord.Client):
             return
 
         lines = [
-            "| Date | Bili T | ALT | AST | ALP |",
-            "|------|--------|-----|-----|-----|",
+            "| Date | Bili T | SGPT (ALT) | SGOT (AST) | ALP |",
+            "|------|--------|------------|------------|-----|",
         ]
         for r in reports:
             lines.append(

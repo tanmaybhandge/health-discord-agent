@@ -1,6 +1,7 @@
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
+    kotlin("plugin.serialization")
 }
 
 val discordWebhookUrl = (System.getenv("DISCORD_WEBHOOK_URL") ?: "").trim()
@@ -53,6 +54,6 @@ dependencies {
 
     implementation("androidx.health.connect:connect-client:1.1.0-alpha07")
 
-    implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.7.1")
+    implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.6.3")
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
 }
