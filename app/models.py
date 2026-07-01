@@ -87,7 +87,7 @@ class VitalReading(Base):
     __tablename__ = "vital_readings"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
-    recorded_at: Mapped[datetime] = mapped_column(DateTime, nullable=False)
+    recorded_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     pulse: Mapped[int | None] = mapped_column(Integer, nullable=True)
     systolic_bp: Mapped[int | None] = mapped_column(Integer, nullable=True)
     diastolic_bp: Mapped[int | None] = mapped_column(Integer, nullable=True)

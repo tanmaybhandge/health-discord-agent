@@ -1,6 +1,6 @@
 # Android Companion App (Health Connect -> Discord File Upload)
 
-This Android app reads Health Connect records every hour and uploads a JSON export file to Discord using a webhook URL.
+This Android app reads Health Connect records every 10 minutes and uploads JSON exports to Discord webhook.
 
 ## What it does
 
@@ -9,13 +9,15 @@ This Android app reads Health Connect records every hour and uploads a JSON expo
   - Blood oxygen (SpO2)
   - Weight
   - Blood pressure
-- Builds a JSON file payload
-- Uploads file to Discord channel via webhook
-- Runs hourly using WorkManager
+- Steps
+- Uploads JSON file to Discord webhook
+- Runs every 10 minutes using chained WorkManager jobs
 
 ## Configure before build
 
-You can now set webhook URL inside the app UI after install.
+Set this in app UI after install:
+
+- Discord webhook URL
 
 Optional: prefill at build time via env var:
 
@@ -28,9 +30,10 @@ DISCORD_WEBHOOK_URL="https://discord.com/api/webhooks/..." ./gradlew :app:assemb
 1. Open `android-companion` in Android Studio.
 2. Sync Gradle.
 3. Build and install on your Android phone.
-4. Open the app once, paste webhook URL, and tap **Save Webhook**.
-5. Grant Health Connect permissions.
-6. Keep app background permissions enabled (battery optimization unrestricted recommended).
+4. Open app once, fill Discord webhook URL, tap **Save Settings**.
+5. Tap **Grant Health Connect Permissions** and allow requested health data.
+6. Tap **Sync Now** to immediately validate upload (no waiting for scheduler).
+7. Keep app background permissions enabled (battery optimization unrestricted recommended).
 
 ## Notes
 

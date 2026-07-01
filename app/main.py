@@ -73,6 +73,14 @@ def _apply_lightweight_schema_updates():
                 "ON vital_readings (external_id) WHERE external_id IS NOT NULL"
             )
         )
+        # Convert recorded_at to TIMESTAMPTZ so Grafana displays correct IST times
+        conn.execute(
+            text(
+                "ALTER TABLE vital_readings "
+                "ALTER COLUMN recorded_at TYPE TIMESTAMPTZ "
+                "USING recorded_at AT TIME ZONE 'UTC'"
+            )
+        )
 
 
 def _require_ingest_api_key(x_api_key: str = Header(default="", alias="X-API-Key")):
